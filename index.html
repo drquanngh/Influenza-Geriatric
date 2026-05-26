@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ỨNG DỤNG LÂM SÀNG: QUẢN LÝ CRF ĐIỆN TỬ DỌC</title>
+    <!-- Bootstrap 5 CSS & FontAwesome Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Thư viện SheetJS chuyên dụng xuất file Excel (.xlsx) phẳng -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .sidebar-card { position: sticky; top: 20px; z-index: 1000; }
+        .card { border: none; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card-header { background-color: #fff; border-bottom: 2px solid #f1f3f5; font-weight: bold; color: #1e3a8a; }
+        
+        /* Luật trực quan màu sắc: Chưa chọn = Xám nhạt, Đã chọn = Đổi màu xanh dương chủ đạo */
+        .btn-group-toggle .btn {
+            background-color: #e9ecef; color: #495057; border: 1px solid #ced4da;
+            transition: all 0.15s ease; margin-right: 4px; margin-bottom: 4px; border-radius: 6px !important;
+        }
+        .btn-group-toggle input[type="radio"]:checked + .btn {
+            background-color: #0d6efd !important; color: #fff !important; border-color: #0d6efd !important;
+            font-weight: bold; box-shadow: 0 3px 6px rgba(13,110,253,0.2);
+        }
+        
+        .checkbox-box {
+            background-color: #e9ecef; padding: 10px 15px; border-radius: 6px; cursor: pointer;
+            transition: all 0.15s; display: block; margin-bottom: 8px; border: 1px solid #ced4da;
+        }
+        .checkbox-box:has(input:checked) {
+            background-color: #d1e7dd; border-color: #a3cfbb; color: #0f5132; font-weight: bold;
+        }
+
+        .score-display { background-color: #00a65a; color: #fff; padding: 12px; border-radius: 6px; font-weight: bold; font-size: 1rem; margin-top: 10px; }
+        .score-cci { background-color: #00c0ef; color: #fff; padding: 12px; border-radius: 6px; font-weight: bold; font-size: 1rem; margin-top: 10px; }
+        
+        /* Định dạng Menu dọc */
+        .nav-pills .nav-link { color: #495057; background-color: #fff; margin-bottom: 8px; border-radius: 6px; text-align: left; width: 100%; border: 1px solid #dee2e6; }
+        .nav-pills .nav-link:hover { background-color: #f1f3f5; }
+        .nav-pills .nav-link.active { background-color: #1e3a8a; color: #fff; font-weight: bold; border-color: #1e3a8a; }
+        
+        .required-star { color: red; }
+        .form-label { font-weight: 500; color: #343a40; margin-bottom: 0.25rem; }
+        .sub-definition { display: block; font-size: 0.72rem; font-weight: normal; opacity: 0.9; margin-top: 2px; line-height: 1.2; }
+        .moca-guide { font-size: 0.75rem; color: #6c757d; display: block; margin-top: 2px; }
+        .vaccine-item-row { background-color: #f8f9fa; border-left: 4px solid #00c0ef; padding: 12px; margin-bottom: 10px; border-radius: 4px; }
+        .bg-card-section { background-color: #fdfdfd; border: 1px solid #e3e6f0; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid py-4">
+    <!-- Header ứng dụng -->
+    <div class="row mb-3">
+        <div class="col-12 d-flex flex-column flex-md-row justify-content-between align-items-md-center bg-white p-3 rounded shadow-sm border-start border-primary border-4">
+            <div>
+                <h4 class="fw-bold text-primary mb-1"><i class="fa-solid fa-laptop-medical me-2"></i>ỨNG DỤNG LÂM SÀNG: QUẢN LÝ CRF ĐIỆN TỬ DỌC</h4>
+                <small class="text-muted">Nghiên cứu: Hiệu quả và tính an toàn của tiêm vắc-xin cúm tại giường trước xuất viện ở người bệnh cao tuổi có hội chứng dễ tổn thương</small>
+            </div>
+            <div class="mt-2 mt-md-0 d-flex gap-2">
+                <button class="btn btn-success fw-bold" onclick="exportAllToExcel()"><i class="fa-solid fa-file-excel me-1"></i> Xuất Toàn Bộ CSDL Excel</button>
+                <button class="btn btn-primary fw-bold" onclick="createNewPatient()"><i class="fa-solid fa-user-plus me-1"></i> Thêm Bệnh Nhân Mới</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- CỘT TRÁI: ĐỊNH DANH & TRỤC ĐIỀU HƯỚNG DỌC -->
+        <div class="col-lg-3 sidebar-card">
+            <div class="card mb-3">
+                <div class="card-header text-primary fw-bold"><i class="fa-solid fa-id-card me-2"></i>Thông Tin Định Danh</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Mã Bệnh Nhân <span class="required-star">*</span></label>
+                        <input type="text" id="patient_id" class="form-control form-control-lg text-uppercase text-center fw-bold text-danger" placeholder="Ví dụ: BN0001">
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small">Nghiên cứu viên</label>
+                        <input type="text" id="researcher_name" class="form-control" placeholder="Tên NCV">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header text-primary fw-bold"><i class="fa-solid fa-magnifying-glass me-2"></i>Tìm Kiếm Bệnh Nhân</div>
+                <div class="card-body p-2">
+                    <input type="text" id="search_id" class="form-control form-control-sm mb-2" placeholder="Gõ Mã BN để truy vết..." onkeyup="filterPatients()">
+                    <div class="list-group overflow-auto" id="patient_list_group" style="max-height: 120px;">
+                        <!-- Danh sách hiển thị động -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header text-primary fw-bold"><i class="fa-solid fa-timeline me-2"></i>Trục Theo Dõi Dọc</div>
+                <div class="card-body p-2">
+                    <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist" aria-orientation="vertical">
+                        <button class="nav-link active" id="tab-p1-2-3" data-bs-toggle="pill" data-bs-target="#sec-p1-2-3" type="button" role="tab" aria-controls="sec-p1-2-3" aria-selected="true"><i class="fa-solid fa-file-medical me-2"></i>Phần I-III: Sàng lọc & Nhóm</button>
+                        <button class="nav-link" id="tab-p4" data-bs-toggle="pill" data-bs-target="#sec-p4" type="button" role="tab" aria-controls="sec-p4" aria-selected="false"><i class="fa-solid fa-heart-pulse me-2"></i>Phần IV: Đánh giá Nền (T0)</button>
+                        <button class="nav-link" id="tab-p5-6" data-bs-toggle="pill" data-bs-target="#sec-p5-6" type="button" role="tab" aria-controls="sec-p5-6" aria-selected="false"><i class="fa-solid fa-syringe me-2"></i>Phần V: Xét nghiệm & Tiêm</button>
+                        <button class="nav-link" id="tab-p7" data-bs-toggle="pill" data-bs-target="#sec-p7" type="button" role="tab" aria-controls="sec-p7" aria-selected="false"><i class="fa-solid fa-shield-virus me-2"></i>Phần VII: An toàn 7 ngày</button>
+                        <button class="nav-link" id="tab-p8" data-bs-toggle="pill" data-bs-target="#sec-p8" type="button" role="tab" aria-controls="sec-p8" aria-selected="false"><i class="fa-solid fa-phone-volume me-2"></i>Phần VIII: Theo dõi T1-T12</button>
+                        <button class="nav-link" id="tab-p9" data-bs-toggle="pill" data-bs-target="#sec-p9" type="button" role="tab" aria-controls="sec-p9" aria-selected="false"><i class="fa-solid fa-hospital-user me-2"></i>Phần IX: Tái khám T6 & T12</button>
+                    </div>
+                    <div class="p-2 mt-3 bg-light rounded text-center border">
+                        <small class="text-muted d-block">Mã hồ sơ đang mở:</small>
+                        <strong class="text-danger h6 d-block my-1" id="editing_label">BN MỚI</strong>
+                        <button class="btn btn-sm btn-warning w-100 fw-bold mt-1" onclick="saveCurrentPatient()"><i class="fa-solid fa-floppy-disk me-1"></i> Lưu Cập Nhật Dữ Liệu</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT PHẢI: KHỐI NỘI DUNG BIỂU MẪU NHẬP LIỆU (Đã bọc thẻ cha tab-content chuẩn cấu trúc 100%) -->
+        <div class="col-lg-9">
+            <div class="tab-content" id="v-pills-tabContent">
+                
+                <!-- PHẦN I-III: HÀNH CHÍNH & SÀNG LỌC BẮT BUỘC -->
+                <div class="tab-pane fade show active" id="sec-p1-2-3" role="tabpanel" aria-labelledby="tab-p1-2-3">
+                    <div class="card">
+                        <div class="card-header text-primary">PHẦN I & II. HÀNH CHÍNH & NHÂN KHẨU HỌC – XÃ HỘI[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small">Họ và tên người bệnh (Mã hóa sau khi nhập)[cite: 1]</label>
+                                    <input type="text" id="a00_name" class="form-control" placeholder="Nguyễn Thị Bích Ngọc">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Giới tính[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="a01_gender" id="a01_g0" value="0" onchange="calcEGFR(); calcEGFRPre();"><label class="btn w-100" for="a01_g0">Nam</label>
+                                        <input type="radio" class="btn-check" name="a01_gender" id="a01_g1" value="1" onchange="calcEGFR(); calcEGFRPre();"><label class="btn w-100" for="a01_g1">Nữ</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Ngày sinh[cite: 1]</label>
+                                    <input type="date" id="a02_dob" class="form-control" onchange="calculateAge()">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A04. Trình độ học vấn[cite: 1]</label>
+                                    <select id="adm_hoc_van" class="form-select">
+                                        <option value="">-- Chọn trình độ --</option>
+                                        <option value="Mù chữ/Tiểu học">Mù chữ / Tiểu học[cite: 1]</option>
+                                        <option value="THCS">THCS[cite: 1]</option>
+                                        <option value="THPT">THPT[cite: 1]</option>
+                                        <option value="Sau đại học">Sau đại học / Đại học / Cao đẳng[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A05. Nghề nghiệp hiện tại[cite: 1]</label>
+                                    <select id="adm_nghe_nghiep" class="form-select">
+                                        <option value="">-- Chọn nghề nghiệp --</option>
+                                        <option value="Lao động chân tay">Lao động chân tay[cite: 1]</option>
+                                        <option value="Lao động trí óc">Lao động trí óc[cite: 1]</option>
+                                        <option value="Kinh doanh/Buôn bán">Kinh doanh / Buôn bán[cite: 1]</option>
+                                        <option value="Hưu trí / không làm việc">Hưu trí / không làm việc[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A06. Tình trạng hôn nhân[cite: 1]</label>
+                                    <select id="adm_hon_nhan" class="form-select">
+                                        <option value="">-- Chọn trạng thái --</option>
+                                        <option value="Đang có vợ/chồng">Đang có vợ/chồng[cite: 1]</option>
+                                        <option value="Góa">Góa bụa[cite: 1]</option>
+                                        <option value="Ly hôn/Ly thân">Ly hôn / Ly thân[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A07. Hiện đang sống với[cite: 1]</label>
+                                    <select id="adm_song_voi" class="form-select">
+                                        <option value="">-- Chọn đối tượng sống cùng --</option>
+                                        <option value="Sống một mình">Sống một mình[cite: 1]</option>
+                                        <option value="Vợ/chồng/con">Vợ / chồng / con cái[cite: 1]</option>
+                                        <option value="Nhà dưỡng lão">Nhà dưỡng lão / Cơ sở điều dưỡng[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A08. Khu vực sinh sống[cite: 1]</label>
+                                    <select id="adm_khu_vuc" class="form-select">
+                                        <option value="">-- Chọn khu vực --</option>
+                                        <option value="Thành thị">Thành thị[cite: 1]</option>
+                                        <option value="Nông thôn">Nông thôn[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A09. Điều kiện kinh tế[cite: 1]</label>
+                                    <select id="adm_kinh_te" class="form-select">
+                                        <option value="">-- Tự đánh giá --</option>
+                                        <option value="Nghèo/Cận nghèo">Nghèo / Cận nghèo[cite: 1]</option>
+                                        <option value="Trung bình">Trung bình[cite: 1]</option>
+                                        <option value="Khá giả">Khá giả / Giàu[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A10. Bảo hiểm y tế[cite: 1]</label>
+                                    <select id="adm_bhit" class="form-select">
+                                        <option value="">-- Trạng thái BHYT --</option>
+                                        <option value="Có">Có[cite: 1]</option>
+                                        <option value="Không">Không[cite: 1]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">A11. SĐT liên lạc (Chính + Phụ)[cite: 1]</label>
+                                    <input type="text" id="adm_sdt" class="form-control" placeholder="Nhập số điện thoại bảo mật...">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Khoa nội trú điều trị[cite: 1]</label>
+                                    <input type="text" id="a06_dept" class="form-control" placeholder="Ví dụ: Khoa Tim mạch">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Ngày nhập viện[cite: 1]</label>
+                                    <input type="date" id="a07_dov" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Số hồ sơ bệnh án (BA số)[cite: 1]</label>
+                                    <input type="text" id="a05_ba_num" class="form-control" placeholder="Mã số lưu trữ">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-warning">
+                        <div class="card-header bg-warning text-dark fw-bold">PHẦN III. TIÊU CHÍ SÀNG LỌC BẮT BUỘC (INCLUSION & EXCLUSION)[cite: 1]</div>
+                        <div class="card-body">
+                            <h6 class="fw-bold text-success"><i class="fa-solid fa-square-check me-2"></i>3.1 Tiêu chí đưa vào (Phải đáp ứng tất cả)[cite: 1]</h6>
+                            <div class="row g-2 mb-3 align-items-end">
+                                <div class="col-md-4">
+                                    <div class="p-2 border rounded bg-light small" style="height:38px; line-height:22px;">Tuổi ≥60: <b id="lbl_age_check" class="text-danger">Chưa rõ</b>[cite: 1]</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Nội trú dự kiến ≥48h[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="c02_stay" id="c02_1" value="1"><label class="btn small w-100" for="c02_1">Đạt[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="c02_stay" id="c02_0" value="0"><label class="btn small w-100" for="c02_0">K.Đạt[cite: 1]</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Ký cam kết ICF[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="c06_icf" id="c06_1" value="1"><label class="btn small w-100" for="c06_1">Đồng ý[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="c06_icf" id="c06_0" value="0"><label class="btn small w-100" for="c06_0">Từ chối[cite: 1]</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h6 class="fw-bold text-danger"><i class="fa-solid fa-square-xmark me-2"></i>3.2 Tiêu chí loại trừ (Có bất kỳ dấu tích nào → LOẠI)[cite: 1]</h6>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_1"> <span>Đã tiêm vắc-xin cúm < 6 tháng trước nhập viện[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_2"> <span>Dị ứng trứng hoặc thành phần vắc-xin cúm[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_3"> <span>Phản vệ với vắc-xin cúm trong quá khứ[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_4"> <span>Sốt ≥38,5°C tại thời điểm sàng lọc[cite: 1]</span></label>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_5"> <span>Đang mắc bệnh cấp tính nặng (ICU / sốc)[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_6"> <span>Hội chứng Guillain-Barré trong 6 tuần[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_7"> <span>Rối loạn đông máu nặng (TC <50 G/L, INR >3)[cite: 1]</span></label>
+                                    <label class="checkbox-box"><input type="checkbox" class="me-2" id="exc_8"> <span>Bệnh ác tính giai đoạn cuối, tiên lượng <3 tháng[cite: 1]</span></label>
+                                </div>
+                            </div>
+                            <div class="alert alert-info mt-3 fw-bold mb-0" id="screening_result">KẾT QUẢ SÀNG LỌC: Đang chờ nhập dữ liệu...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN IV: ĐÁNH GIÁ NỀN TOÀN DIỆN T0 -->
+                <div class="tab-pane fade" id="sec-p4" role="tabpanel" aria-labelledby="tab-p4">
+                    <div class="card">
+                        <div class="card-header text-primary">4.1 NHÂN TRẮC HỌC & SINH HIỆU LÚC NHẬP VIỆN[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label small">Chiều cao (cm)[cite: 1]</label>
+                                    <input type="number" id="d01_height" class="form-control form-control-sm" oninput="calculateBMI()">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Cân nặng (kg)[cite: 1]</label>
+                                    <input type="number" id="d02_weight" class="form-control form-control-sm" oninput="calculateBMI()">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">BMI tự động tính[cite: 1]</label>
+                                    <div class="p-2 border rounded text-white fw-bold bg-secondary" id="d03_bmi_res">Chưa rõ</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">HA Tâm thu (mmHg)[cite: 1]</label>
+                                    <input type="number" id="d04_sbp" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">HA Tâm trương (mmHg)[cite: 1]</label>
+                                    <input type="number" id="d05_dbp" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">SpO2 (%)[cite: 1]</label>
+                                    <input type="number" id="d07_spo2" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Nhiệt độ nách (°C)[cite: 1]</label>
+                                    <input type="number" step="0.1" id="d08_temp" class="form-control form-control-sm">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-primary">
+                        <div class="card-header bg-primary text-white">1. THANG ĐIỂM DỄ TỔN THƯƠNG LÂM SÀNG (CFS NỀN)[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="btn-group-toggle d-flex flex-column" id="cfs_group">
+                                <input type="radio" class="btn-check" name="d09_cfs" id="cfs_5" value="5" onchange="updateCFS()"><label class="btn text-start p-2 mb-2" for="cfs_5"><b>Mức 5 - Mildly Frail:</b> Cần hỗ trợ các hoạt động phức tạp ngoài xã hội (tài chính, nội trợ nặng).[cite: 1]</label>
+                                <input type="radio" class="btn-check" name="d09_cfs" id="cfs_6" value="6" onchange="updateCFS()"><label class="btn text-start p-2 mb-2" for="cfs_6"><b>Mức 6 - Moderately Frail:</b> Cần giúp đỡ cả các sinh hoạt cá nhân cơ bản (tắm rửa, mặc quần áo).[cite: 1]</label>
+                                <input type="radio" class="btn-check" name="d09_cfs" id="cfs_7" value="7" onchange="updateCFS()"><label class="btn text-start p-2 mb-2" for="cfs_7"><b>Mức 7 - Severely Frail:</b> Phụ thuộc hoàn toàn vào người chăm sóc về các sinh hoạt cơ bản.[cite: 1]</label>
+                                <input type="radio" class="btn-check" name="d09_cfs" id="cfs_8" value="8" onchange="updateCFS()"><label class="btn text-start p-2 mb-2" for="cfs_8"><b>Mức 8 - Very Severely Frail:</b> Bất động tại giường, không thể tự chăm sóc dù là nhỏ nhất.[cite: 1]</label>
+                            </div>
+                            <div class="score-display" id="cfs_total_display">Tổng điểm CFS: Chưa chọn</div>
+                        </div>
+                    </div>
+
+                    <div class="card border-primary">
+                        <div class="card-header bg-primary text-white">2. CHỈ SỐ BARTHEL NỀN (ĐÁNH GIÁ CHỨC NĂNG HOẠT ĐỘNG ADL)[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 border-end">
+                                    <label class="form-label fw-bold small text-primary">Ăn uống[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex mb-3">
+                                        <input type="radio" class="btn-check" name="b_eat" id="be0" value="0" onchange="calcBarthel()"><label class="btn small w-100" for="be0">Lệ thuộc (0)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_eat" id="be5" value="5" onchange="calcBarthel()"><label class="btn small w-100" for="be5">Cần giúp (5)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_eat" id="be10" value="10" onchange="calcBarthel()"><label class="btn small w-100" for="be10">Tự lập (10)[cite: 1]</label>
+                                    </div>
+                                    <label class="form-label fw-bold small text-primary">Chải quần áo, đầu tóc, răng miệng[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex mb-3">
+                                        <input type="radio" class="btn-check" name="b_groom" id="bg0" value="0" onchange="calcBarthel()"><label class="btn small w-100" for="bg0">Cần giúp (0)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_groom" id="bg5" value="5" onchange="calcBarthel()"><label class="btn small w-100" for="bg5">Tự lập (5)[cite: 1]</label>
+                                    </div>
+                                    <label class="form-label fw-bold small text-primary">Đi vệ sinh[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex mb-3">
+                                        <input type="radio" class="btn-check" name="b_toilet" id="bt0" value="0" onchange="calcBarthel()"><label class="btn small w-100" for="bt0">Lệ thuộc (0)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_toilet" id="bt5" value="5" onchange="calcBarthel()"><label class="btn small w-100" for="bt5">Cần trợ giúp (5)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_toilet" id="bt10" value="10" onchange="calcBarthel()"><label class="btn small w-100" for="bt10">Tự lập (10)[cite: 1]</label>
+                                    </div>
+                                    <label class="form-label fw-bold small text-danger">Tắm rửa độc lập (Khung chuẩn)[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex mb-2">
+                                        <input type="radio" class="btn-check" name="b_bath" id="bba0" value="0" onchange="calcBarthel()"><label class="btn small w-100" for="bba0">0 điểm<span class="sub-definition">Cần hỗ trợ toàn bộ[cite: 1]</span></label>
+                                        <input type="radio" class="btn-check" name="b_bath" id="bba5" value="5" onchange="calcBarthel()"><label class="btn small w-100" for="bba5">5 điểm<span class="sub-definition">Tự lập hoàn toàn[cite: 1]</span></label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-danger">Di chuyển từ giường sang ghế (Khung chuẩn)[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex flex-column mb-3">
+                                        <input type="radio" class="btn-check" name="b_trans" id="btr0" value="0" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="btr0">0đ — Bất động, không tự ngồi dậy được[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_trans" id="btr5" value="5" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="btr5">5đ — Cần sự trợ giúp thể chất lớn (1-2 người trợ giúp)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_trans" id="btr10" value="10" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="btr10">10đ — Cần sự giúp đỡ nhỏ / Giám sát an toàn[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_trans" id="btr15" value="15" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="btr15">15đ — Tự lập di chuyển an toàn tuyệt đối[cite: 1]</label>
+                                    </div>
+                                    <label class="form-label fw-bold small text-danger">Khả năng đi lại trên mặt phẳng (Khung chuẩn)[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex flex-column mb-2">
+                                        <input type="radio" class="btn-check" name="b_walk" id="bw0" value="0" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="bw0">0đ — Bất động hoặc đi &lt; 50m[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_walk" id="bw5" value="5" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="bw5">5đ — Đẩy xe lăn độc lập di chuyển vòng quanh &gt; 50m[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_walk" id="bw10" value="10" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="bw10">10đ — Cần 1 người hỗ trợ nâng đỡ thể chất[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="b_walk" id="bw15" value="15" onchange="calcBarthel()"><label class="btn text-start small p-2 mb-1" for="bw15">15đ — Tự đi độc lập ít nhất 50m (có thể dùng gậy)[cite: 1]</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="score-display" id="barthel_total_display">Tổng điểm Barthel: Chưa tính toán</div>
+                        </div>
+                    </div>
+
+                    <div class="card border-primary">
+                        <div class="card-header bg-primary text-white">3. KHUNG CHI TIẾT ĐỊNH NGHĨA CHẤM ĐIỂM MoCA NỀN TOÀN DIỆN (0-30 điểm)[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-6 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">1. Thị không gian / Điều hành (Tối đa 5đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_exec" class="form-control form-control-sm moca-sub" min="0" max="5" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Vẽ đường nối số-chữ xen kẽ đúng (1đ). Vẽ hình khối lập phương có đủ tính phối cảnh không gian (1đ). Vẽ đồng hồ: Đủ vòng tròn (1đ), đủ 12 số đặt đúng vị trí (1đ), kim chỉ đúng 11 giờ 10 phút (1đ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-6 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">2. Định danh động vật (Tối đa 3đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_name" class="form-control form-control-sm moca-sub" min="0" max="3" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Gọi đúng tên từng con vật trong hình mẫu: Sư tử (1đ), Tê giác (1đ), Lạc đà (1đ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-6 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">3. Chú ý và tập trung (Tối đa 6đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_attn" class="form-control form-control-sm moca-sub" min="0" max="6" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Nhắc lại đúng dãy 5 số xuôi (1đ). Nhắc lại đúng dãy 3 số ngược (1đ). Gõ tay đúng khi nghe chữ A (Mắc ≤1 lỗi: 1đ). Trừ liên tiếp 7 từ 100: Đúng 4-5 lần trừ (3đ), đúng 2-3 lần (2đ), đúng 1 lần (1đ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-6 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">4. Ngôn ngữ nhắc lại (Tối đa 3đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_lang" class="form-control form-control-sm moca-sub" min="0" max="3" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Nhắc lại chính xác câu phức thứ nhất (1đ), câu thứ hai (1đ). Kể được ≥11 từ bắt đầu bằng chữ cái quy định trong 1 phút (1đ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-4 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">5. Tính trừu tượng (Tối đa 2đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_abstr" class="form-control form-control-sm moca-sub" min="0" max="2" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Tìm từ khái quát điểm chung: Quả cam-chuối = Trái cây (1đ). Thước kẻ-đồng hồ = Dụng cụ đo lường (1đ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-4 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">6. Gợi nhớ trì hoãn muộn (Tối đa 5đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_recall" class="form-control form-control-sm moca-sub" min="0" max="5" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Nhọc lại tự do hoàn toàn không có gợi ý sau khoảng hoãn: Ghi nhận đúng 1đ/từ (Tối đa 5 từ).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-4 bg-light p-3 rounded border">
+                                    <label class="form-label small fw-bold text-primary">7. Định hướng (Tối đa 6đ)[cite: 1]</label>
+                                    <input type="number" id="moca_sub_orient" class="form-control form-control-sm moca-sub" min="0" max="6" value="0" oninput="calcMoCATotal()">
+                                    <span class="moca-guide">Nói chính xác: Ngày, Tháng, Năm, Thứ, Tên nơi chốn (Bệnh viện), Tỉnh/Thành phố (1đ/mục).[cite: 1]</span>
+                                </div>
+                                <div class="col-md-12 mt-2">
+                                    <label class="form-label small fw-bold text-success">TỔNG ĐIỂM MoCA NỀN TỰ ĐỘNG (Thang 0-30 điểm)[cite: 1]</label>
+                                    <input type="number" id="d13_moca" class="form-control form-control-lg fw-bold text-success bg-white border-success" readonly value="0">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-primary">
+                        <div class="card-header bg-primary text-white">4. CHỈ SỐ BỆNH ĐỒNG MẮC CHARLSON (CCI) & CAM[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="1" onchange="calcCCI()"> Nhồi máu cơ tim cũ (+1)[cite: 1]</label>
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="1" onchange="calcCCI()"> Suy tim sung huyết (+1)[cite: 1]</label>
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="1" onchange="calcCCI()"> Bệnh phổi mạn tính / COPD (+1)[cite: 1]</label>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="1" onchange="calcCCI()"> Đột quỵ cũ / Đột quỵ thiếu máu cục bộ (+1)[cite: 1]</label>
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="2" onchange="calcCCI()"> Bệnh thận mạn giai đoạn vừa-nặng (+2)[cite: 1]</label>
+                                    <label class="checkbox-box"><input type="checkbox" class="cci-calc me-2" value="6" onchange="calcCCI()"> Ung thư di căn căn bản (+6)[cite: 1]</label>
+                                </div>
+                            </div>
+                            <div class="score-cci" id="cci_total_display">Tổng điểm Charlson CCI: 0 điểm[cite: 1]</div>
+                            <div class="mt-3">
+                                <label class="form-label small fw-bold">Đánh giá Mê Sảng CAM lúc nhập viện[cite: 1]</label>
+                                <div class="btn-group-toggle d-flex">
+                                    <input type="radio" class="btn-check" name="d15_cam" id="cam_0" value="0"><label class="btn w-100" for="cam_0">Âm tính[cite: 1]</label>
+                                    <input type="radio" class="btn-check" name="d15_cam" id="cam_1" value="1"><label class="btn w-100" for="cam_1">Dương tính (Có mê sảng)[cite: 1]</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN V-VI: XÉT NGHIỆM NỀN & QUY TRÌNH TIÊM VẮC-XIN -->
+                <div class="tab-pane fade" id="sec-p5-6" role="tabpanel" aria-labelledby="tab-p5-6">
+                    <div class="card">
+                        <div class="card-header bg-primary text-white">PHẦN V. XÉT NGHIỆM NỀN[cite: 1]</div>
+                        <div class="card-body">
+                            <h5 class="fw-bold text-primary mb-3"><i class="fa-solid fa-file-medical-zone"></i> 5.1 Chỉ số Xét nghiệm trong vòng 72h đầu nhập viện[cite: 1]</h5>
+                            <div class="row g-3 border-bottom pb-4 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">Creatinine huyết thanh (umol/l)[cite: 1]</label>
+                                    <input type="number" id="e04_creat" class="form-control" oninput="calcEGFR()">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small">Tính toán eGFR tự động (CKD-EPI 2021)[cite: 1]</label>
+                                    <div class="p-2 border rounded bg-light fw-bold text-dark" id="egfr_result">Chưa thể tính toán...</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Hemoglobin (g/dL)[cite: 1]</label><input type="number" step="0.1" id="e01_hb" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Bạch cầu WBC (G/L)[cite: 1]</label><input type="number" step="0.1" id="e02_wbc" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Tiểu cầu PLT (G/L)[cite: 1]</label><input type="number" id="e03_plt" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Albumin (g/dL)[cite: 1]</label><input type="number" step="0.1" id="e08_alb" class="form-control">
+                                </div>
+                            </div>
+
+                            <h5 class="fw-bold text-danger mb-3"><i class="fa-solid fa-clock"></i> 5.2 Chỉ số Xét nghiệm trong vòng 72h trước giờ tiêm chủng[cite: 1]</h5>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-bold">Creatinine huyết thanh trước tiêm (umol/l)[cite: 1]</label>
+                                    <input type="number" id="pre_creat" class="form-control" oninput="calcEGFRPre()">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small">Tính toán eGFR trước tiêm tự động[cite: 1]</label>
+                                    <div class="p-2 border rounded bg-light fw-bold text-dark" id="egfr_pre_result">Chưa thể tính toán...</div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Hemoglobin trước tiêm (g/dL)[cite: 1]</label><input type="number" step="0.1" id="pre_hb" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Bạch cầu WBC trước tiêm (G/L)[cite: 1]</label><input type="number" step="0.1" id="pre_wbc" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Tiểu cầu PLT trước tiêm (G/L)[cite: 1]</label><input type="number" id="pre_plt" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Albumin trước tiêm (g/dL)[cite: 1]</label><input type="number" step="0.1" id="pre_alb" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card border-info">
+                        <div class="card-header bg-info text-dark fw-bold">PHẦN VI. QUY TRÌNH & THÔNG TIN TIÊM VẮC-XIN TẠI GIƯỜNG[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Phân nhóm sau tư vấn[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="c08_group" id="c08_n1" value="1" onchange="toggleVaccineSection()">
+                                        <label class="btn w-100" for="c08_n1">Nhóm 1: Can thiệp (Đồng ý tiêm)[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="c08_group" id="c08_n2" value="2" onchange="toggleVaccineSection()">
+                                        <label class="btn w-100" for="c08_n2">Nhóm 2: Chứng nội tại (Từ chối)[cite: 1]</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 d-none" id="reason_refuse_div">
+                                    <label class="form-label small fw-bold">Lý do từ chối tiêm chủng[cite: 1]</label>
+                                    <input type="text" id="c09_reason" class="form-control" placeholder="Sợ tai biến/Kinh tế...[cite: 1]">
+                                </div>
+                            </div>
+
+                            <div id="vaccine_details_section" class="mt-4 border-top pt-3 d-none">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold text-primary mb-0"><i class="fa-solid fa-circle-info me-2"></i>Bản ghi Đồng tiêm chủng (Co-administration)[cite: 1]</h6>
+                                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="addVaccineRow()"><i class="fa-solid fa-plus"></i> Thêm bản ghi vắc-xin đồng tiêm[cite: 1]</button>
+                                </div>
+                                <div id="vaccine_rows_container">
+                                    <!-- Render động các hàng vắc-xin -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN VII: THEO DÕI AN TOÀN 7 NGÀY -->
+                <div class="tab-pane fade" id="sec-p7" role="tabpanel" aria-labelledby="tab-p7">
+                    <div class="card">
+                        <div class="card-header text-primary fw-bold">PHẦN VII. THEO DÕI AN TOÀN 7 NGÀY SAU TIÊM (HÀNG DỌC CÁC MỐC THỜI GIAN)[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-bordered text-center align-middle small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Triệu chứng / Phản ứng phụ[cite: 1]</th>
+                                            <th>Giờ 0 (Tại giường)[cite: 1]</th>
+                                            <th>Ngày 1 (Điện thoại)[cite: 1]</th>
+                                            <th>Ngày 3 (Điện thoại)[cite: 1]</th>
+                                            <th>Ngày 7 (Điện thoại)[cite: 1]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="text-start fw-bold">Đau tại chỗ tiêm (VAS 0-10)[cite: 1]</td>
+                                            <td><input type="number" id="g01_h0" class="form-control form-control-sm text-center" min="0" max="10"></td>
+                                            <td><input type="number" id="g01_d1" class="form-control form-control-sm text-center" min="0" max="10"></td>
+                                            <td><input type="number" id="g01_d3" class="form-control form-control-sm text-center" min="0" max="10"></td>
+                                            <td><input type="number" id="g01_d7" class="form-control form-control-sm text-center" min="0" max="10"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-start fw-bold">Sưng / Phù nề tại vị trí tiêm (mm)[cite: 1]</td>
+                                            <td><input type="number" id="g02_h0" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" id="g02_d1" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" id="g02_d3" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" id="g02_d7" class="form-control form-control-sm text-center"></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-start fw-bold">Sốt - Nhiệt độ nách thực tế (°C)[cite: 1]</td>
+                                            <td><input type="number" step="0.1" id="g07_h0" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" step="0.1" id="g07_d1" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" step="0.1" id="g07_d3" class="form-control form-control-sm text-center"></td>
+                                            <td><input type="number" step="0.1" id="g07_d7" class="form-control form-control-sm text-center"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="row g-3 border-top pt-3 mt-2 text-danger fw-bold">
+                                <div class="col-md-6">
+                                    <label class="form-label small">Có phản vệ trong 60 phút đầu?[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="g14_anaph" id="g14_1" value="1"><label class="btn w-100" for="g14_1">CÓ PHẢN VỆ[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="g14_anaph" id="g14_0" value="0"><label class="btn w-100" for="g14_0">Không có[cite: 1]</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small">Biến cố bất lợi nghiêm trọng SAE (30 ngày)[cite: 1]</label>
+                                    <div class="btn-group-toggle d-flex">
+                                        <input type="radio" class="btn-check" name="g16_sae" id="g16_1" value="1"><label class="btn w-100" for="g16_1">CÓ SAE[cite: 1]</label>
+                                        <input type="radio" class="btn-check" name="g16_sae" id="g16_0" value="0"><label class="btn w-100" for="g16_0">Không có[cite: 1]</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN VIII: THEO DÕI BIẾN CỐ TIM MẠCH DỌC HÀNG THÁNG -->
+                <div class="tab-pane fade" id="sec-p8" role="tabpanel" aria-labelledby="tab-p8">
+                    <div class="card">
+                        <div class="card-header text-primary fw-bold">PHẦN VIII. THEO DÕI BIẾN CỐ DỌC QUA ĐIỆN THOẠI HÀNG THÁNG (T1 ĐẾN T12)[cite: 1]</div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-bordered text-center align-middle small">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>Mốc tháng[cite: 1]</th>
+                                            <th>Cúm/ILI[cite: 1]</th>
+                                            <th>Viêm phổi[cite: 1]</th>
+                                            <th>Đột quỵ[cite: 1]</th>
+                                            <th class="bg-primary text-white">NM Cơ Tim Cấp[cite: 1]</th>
+                                            <th class="bg-primary text-white">Suy Tim Mất Bù[cite: 1]</th>
+                                            <th class="bg-danger text-white">Tái Nhập Viện[cite: 1]</th>
+                                            <th>Té ngã (Số lần)[cite: 1]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="longitudinal_tbody">
+                                        <!-- Render động qua JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PHẦN IX: TÁI KHÁM ĐÁNH GIÁ LẠI T6 & T12 -->
+                <div class="tab-pane fade" id="sec-p9" role="tabpanel" aria-labelledby="tab-p9">
+                    <div class="card border-success">
+                        <div class="card-header bg-success text-white fw-bold">PHẦN IX. LẶP LẠI ĐÁNH GIÁ LÃO KHOA RE-CGA KHI TÁI KHÁM TRỰC TIẾP TẠI BỆNH VIỆN[cite: 1]</div>
+                        <div class="card-body">
+                            
+                            <!-- KHỐI MỐC 6 THÁNG (T6) -->
+                            <h4 class="fw-bold text-success border-bottom pb-2 mb-3"><i class="fa-solid fa-calendar-check me-2"></i>MỐC TÁI KHÁM 6 THÁNG (T6)[cite: 1]</h4>
+                            <h6 class="fw-bold text-dark mb-2">9.1.1 Khung tra cứu phân rã chấm điểm MoCA mốc T6[cite: 1]</h6>
+                            <div class="row g-2 bg-light p-3 rounded border mb-3">
+                                <div class="col-md-2"><label class="form-label small">Thị không gian (0-5)</label><input type="number" id="t6_sub_exec" class="form-control form-control-sm t6-moca-sub" min="0" max="5" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-2"><label class="form-label small">Định danh (0-3)</label><input type="number" id="t6_sub_name" class="form-control form-control-sm t6-moca-sub" min="0" max="3" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-2"><label class="form-label small">Chú ý (0-6)</label><input type="number" id="t6_sub_attn" class="form-control form-control-sm t6-moca-sub" min="0" max="6" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-2"><label class="form-label small">Ngôn ngữ (0-3)</label><input type="number" id="t6_sub_lang" class="form-control form-control-sm t6-moca-sub" min="0" max="3" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-2"><label class="form-label small">Trừu tượng (0-2)</label><input type="number" id="t6_sub_abstr" class="form-control form-control-sm t6-moca-sub" min="0" max="2" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-2"><label class="form-label small">Gợi nhớ (0-5)</label><input type="number" id="t6_sub_recall" class="form-control form-control-sm t6-moca-sub" min="0" max="5" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-3"><label class="form-label small">Định hướng (0-6)</label><input type="number" id="t6_sub_orient" class="form-control form-control-sm t6-moca-sub" min="0" max="6" value="0" oninput="calcMoCAT6()"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-success">Tổng điểm MoCA T6</label><input type="number" id="i01_moca_t6" class="form-control form-control-sm bg-white fw-bold border-success text-success" readonly value="0"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-dark">Thang CFS mốc T6</label><input type="number" min="1" max="9" id="i03_cfs_t6" class="form-control form-control-sm border-secondary"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-dark">Tổng điểm Barthel T6</label><input type="number" min="0" max="100" id="i04_bar_t6" class="form-control form-control-sm border-secondary" placeholder="Tổng 0-100"></div>
+                            </div>
+
+                            <!-- KHỐI MỐC 12 THÁNG (T12) -->
+                            <h4 class="fw-bold text-success border-bottom pb-2 mb-3 mt-4"><i class="fa-solid fa-calendar-check me-2"></i>MỐC TÁI KHÁM 12 THÁNG (T12)[cite: 1]</h4>
+                            <h6 class="fw-bold text-dark mb-2">9.2.1 Khung tra cứu phân rã chấm điểm MoCA mốc T12[cite: 1]</h6>
+                            <div class="row g-2 bg-light p-3 rounded border mb-3">
+                                <div class="col-md-2"><label class="form-label small">Thị không gian (0-5)</label><input type="number" id="t12_sub_exec" class="form-control form-control-sm t12-moca-sub" min="0" max="5" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-2"><label class="form-label small">Định danh (0-3)</label><input type="number" id="t12_sub_name" class="form-control form-control-sm t12-moca-sub" min="0" max="3" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-2"><label class="form-label small">Chú ý (0-6)</label><input type="number" id="t12_sub_attn" class="form-control form-control-sm t12-moca-sub" min="0" max="6" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-2"><label class="form-label small">Ngôn ngữ (0-3)</label><input type="number" id="t12_sub_lang" class="form-control form-control-sm t12-moca-sub" min="0" max="3" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-2"><label class="form-label small">Trừu tượng (0-2)</label><input type="number" id="t12_sub_abstr" class="form-control form-control-sm t12-moca-sub" min="0" max="2" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-2"><label class="form-label small">Gợi nhớ (0-5)</label><input type="number" id="t12_sub_recall" class="form-control form-control-sm t12-moca-sub" min="0" max="5" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-3"><label class="form-label small">Định hướng (0-6)</label><input type="number" id="t12_sub_orient" class="form-control form-control-sm t12-moca-sub" min="0" max="6" value="0" oninput="calcMoCAT12()"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-success">Tổng điểm MoCA T12</label><input type="number" id="i08_moca_t12" class="form-control form-control-sm bg-white fw-bold border-success text-success" readonly value="0"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-dark">Thang CFS mốc T12</label><input type="number" min="1" max="9" id="i10_cfs_t12" class="form-control form-control-sm border-secondary"></div>
+                                <div class="col-md-3"><label class="form-label small fw-bold text-dark">Tổng điểm Barthel T12</label><input type="number" min="0" max="100" id="i11_bar_t12" class="form-control form-control-sm border-secondary" placeholder="Tổng 0-100"></div>
+                            </div>
+
+                            <div class="row pt-3 border-top mt-3">
+                                <div class="col-12">
+                                    <label class="form-label fw-bold">Trạng thái kết thúc nghiên cứu dọc (Mốc 12 tháng)[cite: 1]</label>
+                                    <select id="i15_status" class="form-select border-primary fw-bold text-primary">
+                                        <option value="1">1. Hoàn thành đầy đủ thời gian 12 tháng nghiên cứu dọc[cite: 1]</option>
+                                        <option value="2">2. Tử vong trong kỳ theo dõi dọc[cite: 1]</option>
+                                        <option value="3">3. Tự rút đồng thuận (Bệnh nhân/Người nhà xin rút)[cite: 1]</option>
+                                        <option value="4">4. Mất dấu liên lạc hoàn toàn trong quá trình gọi điện[cite: 1]</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div> <!-- KẾT THÚC KHỐI TAB-CONTENT CHUẨN HOÀN TOÀN -->
+        </div>
+    </div>
+</div>
+
+<script>
+    let geriatric_db = JSON.parse(localStorage.getItem('geriatric_cohort_db_v6')) || {};
+    let activePatientId = null;
+    let globalAge = null;
+    let vaccineRowCount = 0;
+    const milestones = ['T1', 'T2', 'T3', 'T6', 'T9', 'T12'];
+
+    const hospitalVaccines = [
+        "Vắc-xin phòng cúm mùa - Influvac Tetra (Hà Lan)",
+        "Vắc-xin phòng cúm mùa - Vaxigrip Tetra 0.5ml (Pháp)",
+        "Vắc-xin phòng bệnh do phế cầu 20 chủng - PREVENAR 20 (Bỉ)",
+        "Vắc-xin phòng bệnh zona thần kinh - SHINGRIX (Bỉ)",
+        "Vắc-xin phòng bệnh sốt xuất huyết - QDENGA (Đức)"
+    ];
+
+    window.onload = function() {
+        const tbody = document.getElementById('longitudinal_tbody');
+        milestones.forEach(m => {
+            tbody.innerHTML += `
+                <tr>
+                    <td class="fw-bold text-primary">${m}</td>
+                    <td><label class="checkbox-box py-1 m-0"><input type="checkbox" id="ili_${m}"> Có</label></td>
+                    <td><label class="checkbox-box py-1 m-0"><input type="checkbox" id="pne_${m}"> Có</label></td>
+                    <td><label class="checkbox-box py-1 m-0"><input type="checkbox" id="stroke_${m}"> Có</label></td>
+                    <td><label class="checkbox-box py-1 m-0 bg-light text-primary"><input type="checkbox" id="ami_${m}"> CÓ AMI</label></td>
+                    <td><label class="checkbox-box py-1 m-0 bg-light text-primary"><input type="checkbox" id="adhf_${m}"> CÓ ADHF</label></td>
+                    <td><label class="checkbox-box py-1 m-0 bg-soft text-danger"><input type="checkbox" id="hosp_${m}"> Tái NV</label></td>
+                    <td><input type="number" min="0" id="fall_${m}" class="form-control form-control-sm text-center m-auto" style="width:65px;" value="0"></td>
+                </tr>`;
+        });
+        addVaccineRow();
+        renderPatientList();
+    };
+
+    function addVaccineRow() {
+        vaccineRowCount++;
+        const container = document.getElementById('vaccine_rows_container');
+        const rowId = `vac_row_${vaccineRowCount}`;
+        let selectOptions = `<option value="">-- Chọn loại vắc-xin chỉ định tại giường --</option>`;
+        hospitalVaccines.forEach(v => { selectOptions += `<option value="${v}">${v}</option>`; });
+
+        const rowHtml = `
+            <div class="vaccine-item-row" id="${rowId}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small fw-bold">Tên thương mại vắc-xin chỉ định</label>
+                        <select class="form-select class-vac-name">${selectOptions}</select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Số lô sản xuất (Batch/Lot)</label>
+                        <input type="text" class="form-control form-control-sm class-vac-batch" placeholder="Số lô...">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Vị trí tiêm bắp Delta</label>
+                        <div class="btn-group d-flex" role="group">
+                            <input type="radio" class="btn-check" name="site_choice_${vaccineRowCount}" id="site_l_${vaccineRowCount}" value="Trái">
+                            <label class="btn btn-outline-secondary btn-sm" for="site_l_${vaccineRowCount}">Tay Trái</label>
+                            <input type="radio" class="btn-check" name="site_choice_${vaccineRowCount}" id="site_r_${vaccineRowCount}" value="Phải">
+                            <label class="btn btn-outline-secondary btn-sm" for="site_r_${vaccineRowCount}">Tay Phải</label>
+                        </div>
+                    </div>
+                    <div class="col-md-1 text-end">
+                        <button type="button" class="btn btn-sm btn-danger" onclick="removeVaccineRow('${rowId}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            </div>`;
+        container.insertAdjacentHTML('beforeend', rowHtml);
+    }
+
+    function removeVaccineRow(id) {
+        if(document.querySelectorAll('.vaccine-item-row').length > 1) { document.getElementById(id).remove(); }
+    }
+
+    function calcMoCATotal() {
+        let total = 0;
+        document.querySelectorAll('.moca-sub').forEach(input => { total += parseInt(input.value) || 0; });
+        document.getElementById('d13_moca').value = total;
+    }
+
+    function calcMoCAT6() {
+        let total = 0;
+        document.querySelectorAll('.t6-moca-sub').forEach(input => { total += parseInt(input.value) || 0; });
+        document.getElementById('i01_moca_t6').value = total;
+    }
+
+    function calcMoCAT12() {
+        let total = 0;
+        document.querySelectorAll('.t12-moca-sub').forEach(input => { total += parseInt(input.value) || 0; });
+        document.getElementById('i08_moca_t12').value = total;
+    }
+
+    function calculateAge() {
+        const dobInput = document.getElementById('a02_dob').value;
+        const ageLabel = document.getElementById('lbl_age_check');
+        if (!dobInput) return;
+        const dob = new Date(dobInput);
+        globalAge = Math.abs(new Date(Date.now() - dob.getTime()).getUTCFullYear() - 1970);
+        ageLabel.innerHTML = globalAge >= 60 ? `${globalAge} tuổi → ĐẠT` : `${globalAge} tuổi → LOẠI`;
+        ageLabel.className = globalAge >= 60 ? "text-success fw-bold" : "text-danger fw-bold";
+        runScreeningLogic();
+        calcEGFR();
+        calcEGFRPre();
+    }
+
+    function runScreeningLogic() {
+        const stayEl = document.querySelector('input[name="c02_stay"]:checked');
+        const icfEl = document.querySelector('input[name="c06_icf"]:checked');
+        const cfsEl = document.querySelector('input[name="d09_cfs"]:checked');
+        const stayOk = stayEl ? stayEl.value === "1" : false;
+        const icfOk = icfEl ? icfEl.value === "1" : false;
+        const cfsOk = cfsEl ? parseInt(cfsEl.value) >= 5 : false;
+
+        let exc = 0;
+        for (let i = 1; i <= 8; i++) { if (document.getElementById(`exc_${i}`).checked) exc++; }
+        const box = document.getElementById('screening_result');
+        if (globalAge >= 60 && stayOk && icfOk && cfsOk && exc === 0) {
+            box.innerHTML = "BỆNH NHÂN ĐỦ ĐIỀU KIỆN ĐƯA VÀO COHORT."; box.className = "alert alert-success mt-3 fw-bold mb-0";
+        } else {
+            box.innerHTML = "BN BỊ LOẠI KHỎI COHORT NGHIÊN CỨU."; box.className = "alert alert-danger mt-3 fw-bold mb-0";
+        }
+    }
+
+    function calculateBMI() {
+        const h = parseFloat(document.getElementById('d01_height').value) / 100;
+        const w = parseFloat(document.getElementById('d02_weight').value);
+        const res = document.getElementById('d03_bmi_res');
+        if (h > 0 && w > 0) {
+            res.innerHTML = `BMI = ${(w / (h * h)).toFixed(1)} kg/m²`; res.className = "p-2 border rounded bg-success text-white fw-bold";
+        }
+    }
+
+    function updateCFS() {
+        const s = document.querySelector('input[name="d09_cfs"]:checked');
+        if (s) document.getElementById('cfs_total_display').innerHTML = `Tổng điểm CFS: Mức ${s.value} điểm`;
+        runScreeningLogic();
+    }
+
+    function calcBarthel() {
+        const items = ['b_eat', 'b_groom', 'b_toilet', 'b_trans', 'b_walk', 'b_bath'];
+        let total = 0, filled = 0;
+        items.forEach(it => {
+            const c = document.querySelector(`input[name="${it}"]:checked`);
+            if (c) { total += parseInt(c.value); filled++; }
+        });
+        document.getElementById('barthel_total_display').innerHTML = filled === 6 ? `Tổng điểm Barthel: ${total} điểm` : "Tổng điểm Barthel: Chưa đủ trường";
+    }
+
+    function calcCCI() {
+        let s = 0; document.querySelectorAll('.cci-calc:checked').forEach(cb => { s += parseInt(cb.value); });
+        document.getElementById('cci_total_display').innerHTML = `Tổng điểm Charlson CCI: ${s} điểm`;
+    }
+
+    function calcEGFR() {
+        const creat = parseFloat(document.getElementById('e04_creat').value);
+        const gender = document.querySelector('input[name="a01_gender"]:checked');
+        if (!creat || !gender || !globalAge) return;
+        const isFemale = gender.value === "1";
+        let kappa = isFemale ? 61.9 : 79.6, alpha = isFemale ? -0.241 : -0.302;
+        let egfr = 142 * Math.pow(Math.min(creat/kappa, 1), alpha) * Math.pow(Math.max(creat/kappa, 1), -1.200) * Math.pow(0.9938, globalAge);
+        document.getElementById('egfr_result').innerHTML = `eGFR = ${(isFemale ? egfr * 1.012 : egfr).toFixed(0)} mL/phút/1.73m²`;
+    }
+
+    function calcEGFRPre() {
+        const creat = parseFloat(document.getElementById('pre_creat').value);
+        const gender = document.querySelector('input[name="a01_gender"]:checked');
+        if (!creat || !gender || !globalAge) return;
+        const isFemale = gender.value === "1";
+        let kappa = isFemale ? 61.9 : 79.6, alpha = isFemale ? -0.241 : -0.302;
+        let egfr = 142 * Math.pow(Math.min(creat/kappa, 1), alpha) * Math.pow(Math.max(creat/kappa, 1), -1.200) * Math.pow(0.9938, globalAge);
+        document.getElementById('egfr_pre_result').innerHTML = `eGFR Trước Tiêm = ${(isFemale ? egfr * 1.012 : egfr).toFixed(0)} mL/phút/1.73m²`;
+    }
+
+    // Đóng mở phân vùng vắc xin
+    function toggleVaccineSection() {
+        const gr = document.querySelector('input[name="c08_group"]:checked');
+        if(gr && gr.value === "1") {
+            document.getElementById('vaccine_details_section').classList.remove('d-none');
+            document.getElementById('reason_refuse_div').classList.add('d-none');
+        } else {
+            document.getElementById('vaccine_details_section').classList.add('d-none');
+            document.getElementById('reason_refuse_div').classList.remove('d-none');
+        }
+    }
+
+    function saveCurrentPatient() {
+        const id = document.getElementById('patient_id').value.trim().toUpperCase();
+        if (!id) { alert("Yêu cầu bắt buộc nhập Mã Bệnh Nhân!"); return; }
+        
+        const g = document.querySelector('input[name="a01_gender"]:checked');
+        const stay = document.querySelector('input[name="c02_stay"]:checked');
+        const icf = document.querySelector('input[name="c06_icf"]:checked');
+        const cfs = document.querySelector('input[name="d09_cfs"]:checked');
+        const gr = document.querySelector('input[name="c08_group"]:checked');
+        const cam = document.querySelector('input[name="d15_cam"]:checked');
+
+        let record = {
+            Ma_BN: id, NCV: document.getElementById('researcher_name').value, Ho_Ten: document.getElementById('a00_name').value,
+            Gioi_Tinh: g ? g.value : "", Ngay_Sinh: document.getElementById('a02_dob').value, 
+            Hoc_Van: document.getElementById('adm_hoc_van').value, Nghe_Nghiep: document.getElementById('adm_nghe_nghiep').value,
+            Hon_Nhan: document.getElementById('adm_hon_nhan').value, Song_Voi: document.getElementById('adm_song_voi').value,
+            Khu_Vuc: document.getElementById('adm_khu_vuc').value, Kinh_Te: document.getElementById('adm_kinh_te').value,
+            BHYT: document.getElementById('adm_bhit').value, SDT: document.getElementById('adm_sdt').value,
+            Khoa: document.getElementById('a06_dept').value, Ngay_NV: document.getElementById('a07_dov').value, BA_So: document.getElementById('a05_ba_num').value,
+            C02_Stay: stay ? stay.value : "", C06_ICF: icf ? icf.value : "", T0_CFS: cfs ? cfs.value : "",
+            T0_MoCA_Total: document.getElementById('d13_moca').value, T0_CAM: cam ? cam.value : "", Height: document.getElementById('d01_height').value, Weight: document.getElementById('d02_weight').value,
+            Creatinine: document.getElementById('e04_creat').value, Pre_Creatinine: document.getElementById('pre_creat').value,
+            Phan_Nhom: gr ? gr.value : "", Ly_Do_Refuse: document.getElementById('c09_reason').value,
+            T6_MoCA: document.getElementById('i01_moca_t6').value, T6_CFS: document.getElementById('i03_cfs_t6').value, T6_Barthel: document.getElementById('i04_bar_t6').value,
+            T12_MoCA: document.getElementById('i08_moca_t12').value, T12_CFS: document.getElementById('i10_cfs_t12').value, T12_Barthel: document.getElementById('i11_bar_t12').value,
+            Trang_Thai_Cuoi: document.getElementById('i15_status').value
+        };
+
+        record.MoCA_Exec_T0 = document.getElementById('moca_sub_exec').value;
+        record.MoCA_Name_T0 = document.getElementById('moca_sub_name').value;
+        record.MoCA_Attn_T0 = document.getElementById('moca_sub_attn').value;
+        record.MoCA_Lang_T0 = document.getElementById('moca_sub_lang').value;
+        record.MoCA_Abstr_T0 = document.getElementById('moca_sub_abstr').value;
+        record.MoCA_Recall_T0 = document.getElementById('moca_sub_recall').value;
+        record.MoCA_Orient_T0 = document.getElementById('moca_sub_orient').value;
+
+        ['t6', 't12'].forEach(time => {
+            record[`MoCA_Exec_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_exec`).value;
+            record[`MoCA_Name_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_name`).value;
+            record[`MoCA_Attn_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_attn`).value;
+            record[`MoCA_Lang_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_lang`).value;
+            record[`MoCA_Abstr_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_abstr`).value;
+            record[`MoCA_Recall_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_recall`).value;
+            record[`MoCA_Orient_${time.toUpperCase()}`] = document.getElementById(`${time}_sub_orient`).value;
+        });
+
+        let list = [];
+        document.querySelectorAll('.vaccine-item-row').forEach(row => {
+            const name = row.querySelector('.class-vac-name').value;
+            const batch = row.querySelector('.class-vac-batch').value;
+            const siteEl = row.querySelector('input[type="radio"]:checked');
+            if(name) list.push({ name: name, batch: batch, site: siteEl ? siteEl.value : "" });
+        });
+        record.Vaccines_CoAdmin_JSON = JSON.stringify(list);
+
+        milestones.forEach(m => {
+            record[`ILI_${m}`] = document.getElementById(`ili_${m}`).checked ? 1 : 0;
+            record[`ViêmPhổi_${m}`] = document.getElementById(`pne_${m}`).checked ? 1 : 0;
+            record[`ĐộtQuỵ_${m}`] = document.getElementById(`stroke_${m}`).checked ? 1 : 0;
+            record[`NM_CơTim_${m}`] = document.getElementById(`ami_${m}`).checked ? 1 : 0;
+            record[`SuyTimMấtBù_${m}`] = document.getElementById(`adhf_${m}`).checked ? 1 : 0;
+            record[`TáiNhậpViện_${m}`] = document.getElementById(`hosp_${m}`).checked ? 1 : 0;
+            record[`TéNgã_SốLần_${m}`] = parseInt(document.getElementById(`fall_${m}`).value) || 0;
+        });
+
+        ['h0', 'd1', 'd3', 'd7'].forEach(time => {
+            if(document.getElementById(`g01_${time}`)) record[`VAS_Pain_${time}`] = document.getElementById(`g01_${time}`).value;
+            if(document.getElementById(`g02_${time}`)) record[`Swelling_${time}`] = document.getElementById(`g02_${time}`).value;
+            if(document.getElementById(`g07_${time}`)) record[`Fever_${time}`] = document.getElementById(`g07_${time}`).value;
+        });
+
+        geriatric_db[id] = record;
+        localStorage.setItem('geriatric_cohort_db_v6', JSON.stringify(geriatric_db));
+        alert(`Đã đồng bộ thành công dữ liệu dọc cho BN: ${id}`);
+        activePatientId = id; document.getElementById('editing_label').innerText = id;
+        renderPatientList();
+    }
+
+    function loadPatientRecord(id) {
+        activePatientId = id; const p = geriatric_db[id];
+        document.getElementById('editing_label').innerText = p.Ma_BN;
+        document.getElementById('patient_id').value = p.Ma_BN; document.getElementById('patient_id').disabled = true;
+        document.getElementById('researcher_name').value = p.NCV || "";
+        document.getElementById('a00_name').value = p.Ho_Ten || ""; document.getElementById('a02_dob').value = p.Ngay_Sinh || "";
+        document.getElementById('adm_hoc_van').value = p.Hoc_Van || ""; document.getElementById('adm_nghe_nghiep').value = p.Nghe_Nghiep || "";
+        document.getElementById('adm_hon_nhan').value = p.Hon_Nhan || ""; document.getElementById('adm_song_voi').value = p.Song_Voi || "";
+        document.getElementById('adm_khu_vuc').value = p.Khu_Vuc || ""; document.getElementById('adm_kinh_te').value = p.Kinh_Te || "";
+        document.getElementById('adm_bhit').value = p.BHYT || ""; document.getElementById('adm_sdt').value = p.SDT || "";
+        document.getElementById('a06_dept').value = p.Kho || ""; document.getElementById('a07_dov').value = p.Ngay_NV || ""; document.getElementById('a05_ba_num').value = p.BA_So || "";
+        document.getElementById('d01_height').value = p.Height || ""; document.getElementById('d02_weight').value = p.Weight || "";
+        document.getElementById('e04_creat').value = p.Creatinine || ""; document.getElementById('pre_creat').value = p.Pre_Creatinine || "";
+        document.getElementById('c09_reason').value = p.Ly_Do_Refuse || "";
+        
+        document.getElementById('moca_sub_exec').value = p.MoCA_Exec_T0 || 0;
+        document.getElementById('moca_sub_name').value = p.MoCA_Name_T0 || 0;
+        document.getElementById('moca_sub_attn').value = p.MoCA_Attn_T0 || 0;
+        document.getElementById('moca_sub_lang').value = p.MoCA_Lang_T0 || 0;
+        document.getElementById('moca_sub_abstr').value = p.MoCA_Abstr_T0 || 0;
+        document.getElementById('moca_sub_recall').value = p.MoCA_Recall_T0 || 0;
+        document.getElementById('moca_sub_orient').value = p.MoCA_Orient_T0 || 0;
+        document.getElementById('d13_moca').value = p.T0_MoCA_Total || 0;
+
+        ['t6', 't12'].forEach(time => {
+            document.getElementById(`${time}_sub_exec`).value = p[`MoCA_Exec_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_name`).value = p[`MoCA_Name_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_attn`).value = p[`MoCA_Attn_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_lang`).value = p[`MoCA_Lang_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_abstr`).value = p[`MoCA_Abstr_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_recall`).value = p[`MoCA_Recall_${time.toUpperCase()}`] || 0;
+            document.getElementById(`${time}_sub_orient`).value = p[`MoCA_Orient_${time.toUpperCase()}`] || 0;
+        });
+        
+        document.getElementById('i01_moca_t6').value = p.T6_MoCA || 0; document.getElementById('i03_cfs_t6').value = p.T6_CFS || ""; document.getElementById('i04_bar_t6').value = p.T6_Barthel || "";
+        document.getElementById('i08_moca_t12').value = p.T12_MoCA || 0; document.getElementById('i10_cfs_t12').value = p.T12_CFS || ""; document.getElementById('i11_bar_t12').value = p.T12_Barthel || "";
+        document.getElementById('i15_status').value = p.Trang_Thai_Cuoi || "1";
+
+        if(p.Gioi_Tinh) document.getElementById(`a01_g${p.Gioi_Tinh}`).checked = true;
+        if(p.C02_Stay) document.getElementById(`c02_${p.C02_Stay}`).checked = true;
+        if(p.C06_ICF) document.getElementById(`c06_${p.C06_ICF}`).checked = true;
+        if(p.T0_CFS) document.getElementById(`cfs_${p.T0_CFS}`).checked = true;
+        if(p.Phan_Nhom) document.getElementById(p.Phan_Nhom === "1" ? "c08_n1" : "c08_n2").checked = true;
+        if(p.T0_CAM) document.getElementById(`cam_${p.T0_CAM}`).checked = true;
+        if(p.SAE_Phan_Ve) document.getElementById(p.SAE_Phan_Ve === "1" ? "g14_1" : "g14_0").checked = true;
+        if(p.SAE_30_Ngay) document.getElementById(p.SAE_30_Ngay === "1" ? "g16_1" : "g16_0").checked = true;
+
+        const container = document.getElementById('vaccine_rows_container'); container.innerHTML = ""; vaccineRowCount = 0;
+        if(p.Vaccines_CoAdmin_JSON) {
+            JSON.parse(p.Vaccines_CoAdmin_JSON).forEach(v => {
+                addVaccineRow(); const r = container.lastElementChild;
+                r.querySelector('.class-vac-name').value = v.name; r.querySelector('.class-vac-batch').value = v.batch;
+                if(v.site === "Trái") r.querySelector(`input[id^="site_l_"]`).checked = true;
+                if(v.site === "Phải") r.querySelector(`input[id^="site_r_"]`).checked = true;
+            });
+        } else { addVaccineRow(); }
+
+        milestones.forEach(m => {
+            document.getElementById(`ili_${m}`).checked = p[`ILI_${m}`] === 1;
+            document.getElementById(`pne_${m}`).checked = p[`ViêmPhổi_${m}`] === 1;
+            document.getElementById(`stroke_${m}`).checked = p[`ĐộtQuỵ_${m}`] === 1;
+            document.getElementById(`ami_${m}`).checked = p[`NM_CơTim_${m}`] === 1;
+            document.getElementById(`adhf_${m}`).checked = p[`SuyTimMấtBù_${m}`] === 1;
+            document.getElementById(`hosp_${m}`).checked = p[`TáiNhậpViện_${m}`] === 1;
+            document.getElementById(`fall_${m}`).value = p[`TéNgã_SốLần_${m}`] || 0;
+        });
+
+        calculateAge(); calculateBMI(); calcBarthel(); calcCCI(); toggleVaccineSection();
+    }
+
+    function renderPatientList() {
+        const group = document.getElementById('patient_list_group'); group.innerHTML = "";
+        Object.keys(geriatric_db).forEach(id => {
+            const p = geriatric_db[id];
+            const btnColor = p.Phan_Nhom === "1" ? "bg-primary" : "bg-secondary";
+            group.innerHTML += `
+                <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" onclick="loadPatientRecord('${id}')">
+                    <div><b>${id}</b> - <small>${p.Ho_Ten || 'Chưa rõ'}</small></div>
+                    <span class="badge ${btnColor} rounded-pill">${p.Phan_Nhom === "1" ? "Can thiệp" : "Chứng"}</span>
+                </button>`;
+        });
+    }
+
+    function filterPatients() {
+        const val = document.getElementById('search_id').value.toUpperCase();
+        const btns = document.getElementById('patient_list_group').getElementsByTagName('button');
+        for (let i = 0; i < btns.length; i++) {
+            let txt = btns[i].innerText || btns[i].textContent;
+            btns[i].style.display = txt.toUpperCase().indexOf(val) > -1 ? "" : "none";
+        }
+    }
+
+    function exportAllToExcel() {
+        const records = Object.values(geriatric_db);
+        if (records.length === 0) { alert("CSDL trống!"); return; }
+        const wb = XLSX.utils.book_new(); const ws = XLSX.utils.json_to_sheet(records);
+        XLSX.utils.book_append_sheet(wb, ws, "CSDL_Flat_Final"); XLSX.writeFile(wb, "CSDL_NghienCuu_LaoKhoa_Flat.xlsx");
+    }
+</script>
+</body>
+</html>
